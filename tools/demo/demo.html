@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pen code demo</title>
+<style>body { margin: 0; background: #1b1d21; display: grid; place-items: center; min-height: 100vh; } canvas { max-width: 100vw; height: auto; }</style>
+</head>
+<body>
+<canvas id="c" width="960" height="540"></canvas>
+<script src="../../rs.js"></script>
+<script src="../../pencode.js"></script>
+<script>
+// The demo animation for the README. Every overlay in the scan scenes is the real reader's output on the drawing
+// shown. Open as is to watch it; with ?record=1 it renders each frame and posts it to tools/demo/record.js.
+const P = PenCode, W = 960, H = 540, FPS = 25, END = 18.4;
+const c = document.getElementById('c'), g = c.getContext('2d');
+const PAPER = '#f4efe3', INK = '#1d2a44', DIM = '#8d9096', ACC = '#2457c5', GOOD = '#1a7f37', BAD = '#cf222e', TEXT = '#1c1f23';
+const SANS = (w, s) => `${w} ${s}px -apple-system, "SF Pro Display", "Segoe UI", system-ui, sans-serif`, MONO = (w, s) => `${w} ${s}px ui-monospace, "SF Mono", Menlo, monospace`;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), prog = (t, a, b) => clamp((t - a) / (b - a));
+const ease = x => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }, out = x => 1 - Math.pow(1 - clamp(x), 3);
+let seed = 21; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+const WORD = 'HELLO', data = P.fromText(WORD, 5), cw = P.encode(data);
+const geo = P.geometry(cw, { rand, level: 1 });
+seed = 9; const geoBad = P.geometry(cw, { rand, level: 1 }, { mutate: ms => { const d = ms.filter(m => m.group === 2); d[1].kind = (d[1].kind + 2) % 4; } });
+const labels = Array.from(cw, (b, i) => i < 5 ? String.fromCharCode(b) : 'chk');
+
+// paper grain, made once
+const grain = document.createElement('canvas'); grain.width = W; grain.height = H;
+{ const k = grain.getContext('2d'), im = k.createImageData(W, H); let s = 3; for (let i = 0; i < W * H; i++) { s = (s * 16807) % 2147483647; const v = s % 255; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 9; } k.putImageData(im, 0, 0); }
+
+// what a phone camera would see of a drawing, and what the reader makes of it
+function camera(gm) {
+  const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; const k = cv.getContext('2d');
+  const gr = k.createLinearGradient(0, 0, 1280, 720); gr.addColorStop(0, '#ece5d6'); gr.addColorStop(1, '#d6ccb8'); k.fillStyle = gr; k.fillRect(0, 0, 1280, 720);
+  const len = gm.x1 - gm.x0, s = 0.93 * 1280 / len; k.save(); k.translate(640, 330); k.rotate(-0.04); k.scale(s, s); k.translate(-(gm.x0 + gm.x1) / 2, 0);
+  k.strokeStyle = INK; k.lineCap = 'round'; k.lineJoin = 'round';
+  for (const ln of gm.lines) { k.lineWidth = ln.w; k.beginPath(); ln.pts.forEach((p, i) => i ? k.lineTo(p[0], p[1]) : k.moveTo(p[0], p[1])); k.stroke(); }
+  k.restore();
+  const img = k.getImageData(0, 0, 1280, 720); P.read(img);          // once to warm up, then timed
+  const t0 = performance.now(), r = P.read(img); r.ms = Math.round(performance.now() - t0);
+  return { cv, r };
+}
+const camGood = camera(geo), camBad = camera(geoBad);
+console.log('good read:', camGood.r.ok && P.describe(camGood.r.data).text, 'bad read:', camBad.r.ok && P.describe(camBad.r.data).text, 'fixed', camBad.r.fixed);
+
+// ---------- drawing helpers ----------
+function rrect(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function background() {
+  g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
+  const v = g.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, 640); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(60,40,10,0.13)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
+  g.drawImage(grain, 0, 0);
+}
+function caption(n, text, a) {
+  if (a <= 0) return; g.save(); g.globalAlpha = a; const x = 36 + (1 - a) * -14, y = 40;
+  g.fillStyle = ACC; g.beginPath(); g.arc(x + 15, y, 15, 0, 7); g.fill();
+  g.fillStyle = '#fff'; g.font = SANS(700, 17); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, x + 15, y + 1);
+  g.fillStyle = TEXT; g.font = SANS(650, 25); g.textAlign = 'left'; g.fillText(text, x + 42, y + 1); g.restore();
+}
+function card(x, y, w, h, a = 1) { g.save(); g.globalAlpha = a; g.shadowColor = 'rgba(40,30,10,0.18)'; g.shadowBlur = 24; g.shadowOffsetY = 6; g.fillStyle = '#fffdf8'; rrect(x, y, w, h, 14); g.fill(); g.restore(); }
+function guide(x, y, w, a, colors) {
+  if (a <= 0) return; const L = P.guideLayout(cw.length, w), h = L.height + 18;
+  card(x - 12, y - 8, w + 24, h, a);
+  g.save(); g.globalAlpha = a; g.translate(x, y); P.draw(g, cw, w, { ink: '#15181c', dim: DIM, labels, colors }); g.restore();
+}
+function partial(pts, f) {
+  if (f >= 1) return pts; const seg = []; let L = 0;
+  for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(l); L += l; }
+  let want = f * L; const o = [pts[0]];
+  for (let i = 1; i < pts.length; i++) { if (want >= seg[i - 1]) { o.push(pts[i]); want -= seg[i - 1]; } else { const a = pts[i - 1], b = pts[i], k = seg[i - 1] ? want / seg[i - 1] : 0; o.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); break; } }
+  return o;
+}
+// draw the strokes of a drawing up to progress p (0 … number of strokes); returns the pen tip
+function strokes(gm, ox, oy, s, p) {
+  let tip = null; g.strokeStyle = INK; g.lineCap = 'round'; g.lineJoin = 'round';
+  gm.lines.forEach((ln, i) => {
+    const f = clamp(p - i); if (f <= 0) return;
+    const pts = partial(ln.pts, f).map(q => [ox + q[0] * s, oy + q[1] * s]);
+    g.lineWidth = ln.w * s; g.beginPath(); pts.forEach((q, j) => j ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke();
+    if (f < 1 || i === Math.floor(p)) tip = pts[pts.length - 1];
+  });
+  return tip;
+}
+function pen(x, y, a) {
+  if (a <= 0 || !x) return; g.save(); g.globalAlpha = a; g.translate(x, y);
+  g.save(); g.rotate(-0.85); g.fillStyle = 'rgba(40,30,10,0.16)'; g.beginPath(); g.ellipse(95, 16, 82, 8, 0.05, 0, 7); g.fill(); g.restore();
+  g.rotate(-1.0);
+  g.fillStyle = '#23262b'; g.beginPath(); g.moveTo(0, 0); g.lineTo(16, -5.5); g.lineTo(16, 5.5); g.closePath(); g.fill();
+  g.fillStyle = '#c9ccd1'; g.fillRect(16, -6.5, 15, 13);
+  g.fillStyle = ACC; rrect(31, -8.5, 128, 17, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(36, -6, 118, 3);
+  g.restore();
+}
+// the phone, with the camera picture and the reader's overlays on its screen
+function phone(cx, cy, cam, st) {
+  const sw = 520, sh = 292.5, pw = sw + 40, ph = sh + 38, x = cx - pw / 2, y = cy - ph / 2, k = sw / 1280;
+  g.save(); g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 40; g.shadowOffsetY = 14; g.fillStyle = '#101215'; rrect(x, y, pw, ph, 46); g.fill(); g.restore();
+  g.fillStyle = '#2a2d33'; rrect(x + 3, y + 3, pw - 6, ph - 6, 43); g.fill(); g.fillStyle = '#0b0c0e'; rrect(x + 6, y + 6, pw - 12, ph - 12, 40); g.fill();
+  const sx = x + 20, sy = y + 19;
+  g.save(); rrect(sx, sy, sw, sh, 26); g.clip();
+  g.globalAlpha = 1; g.drawImage(cam.cv, sx, sy, sw, sh);
+  if (st.fade) { g.globalAlpha = st.fade.a; g.drawImage(st.fade.cv, sx, sy, sw, sh); g.globalAlpha = 1; }
+  const r = cam.r, P2 = q => [sx + q[0] * k, sy + q[1] * k];
+  const seg = (a, b, col, w, al) => { g.globalAlpha = al; g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(...P2(a)); g.lineTo(...P2(b)); g.stroke(); g.globalAlpha = 1; };
+  if (st.sweep > 0 && st.sweep < 1) { const xx = sx + st.sweep * sw; const gr = g.createLinearGradient(xx - 60, 0, xx, 0); gr.addColorStop(0, 'rgba(47,129,247,0)'); gr.addColorStop(1, 'rgba(47,129,247,0.35)'); g.fillStyle = gr; g.fillRect(xx - 60, sy, 60, sh); }
+  if (st.line > 0 && r.line) seg(r.line[0], r.line[1], '#2f81f7', 2.6, 0.8 * st.line);
+  const nm = (r.marks || []).length; (r.marks || []).forEach((m, i) => { const a = clamp(st.marks * nm - i); if (a > 0) seg(m.top, m.bottom, '#2f81f7', 2.2, 0.85 * a); });
+  (r.spans || []).forEach((sp, i) => { const a = clamp(st.groups * cw.length - i); if (sp && a > 0) seg(sp[0], sp[1], st.colors[i], 9, 0.6 * a); });
+  // result card
+  if (st.card > 0) {
+    const ch = 74, cy2 = sy + sh - (ch + 14) * out(st.card) + (1 - out(st.card)) * 20; g.globalAlpha = clamp(st.card * 2);
+    g.fillStyle = 'rgba(255,253,248,0.96)'; rrect(sx + 16, cy2, sw - 32, ch, 16); g.fill();
+    g.strokeStyle = st.cardColor; g.lineWidth = 2.5; rrect(sx + 16, cy2, sw - 32, ch, 16); g.stroke();
+    g.fillStyle = TEXT; g.font = MONO(800, 34); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(st.cardTitle, sx + 36, cy2 + 30);
+    const tw = g.measureText(st.cardTitle).width; g.fillStyle = st.cardColor; g.font = SANS(700, 26); g.fillText('✓ read', sx + 50 + tw, cy2 + 31);
+    g.fillStyle = '#555a61'; g.font = SANS(500, 15); g.fillText(st.cardNote, sx + 36, cy2 + 57);
+    g.globalAlpha = 1;
+  }
+  g.restore();
+}
+
+// ---------- the timeline ----------
+const DRAW0 = 4.4, STEM = 0.55, MARKS = 3.3, DRAW1 = DRAW0 + STEM + MARKS;
+const ox = W / 2 - (geo.x0 + geo.x1) / 2 * 1.32, oy = 352, S = 1.32;
+function drawProgress(t) { if (t < DRAW0) return 0; if (t < DRAW0 + STEM) return (t - DRAW0) / STEM; return Math.min(geo.lines.length, 1 + (t - DRAW0 - STEM) / MARKS * (geo.lines.length - 1)); }
+function frame(t) {
+  background();
+  // 0 · title
+  const ta = Math.min(prog(t, 0, 0.5), 1 - prog(t, 1.9, 2.3));
+  if (ta > 0) {
+    g.save(); g.globalAlpha = ta; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillStyle = TEXT; g.font = SANS(800, 72); g.fillText('Pen code', W / 2, 210);
+    g.fillStyle = '#4a4f57'; g.font = SANS(500, 27); g.fillText('A code you draw with a pen. A phone reads it.', W / 2, 258);
+    strokes(geo, W / 2 - (geo.x0 + geo.x1) / 2 * 0.95, 370, 0.95, 99);
+    g.restore();
+  }
+  // 1 · type
+  const a1 = Math.min(prog(t, 2.2, 2.5), 1 - prog(t, 4.1, 4.4));
+  if (a1 > 0) {
+    caption('1', 'Type what the code should say', a1);
+    g.save(); g.globalAlpha = a1; const bx = W / 2 - 170, by = 118;
+    g.fillStyle = '#fff'; rrect(bx, by, 340, 66, 14); g.fill(); g.strokeStyle = '#cfc7b6'; g.lineWidth = 1.5; rrect(bx, by, 340, 66, 14); g.stroke();
+    const n = Math.min(5, Math.floor(prog(t, 2.5, 3.4) * 6)), shown = WORD.slice(0, n);
+    g.fillStyle = TEXT; g.font = MONO(700, 38); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(shown, bx + 24, by + 34);
+    if (Math.floor(t * 2.5) % 2 === 0) { const cx = bx + 26 + g.measureText(shown).width; g.fillStyle = ACC; g.fillRect(cx, by + 16, 2.5, 36); }
+    g.restore();
+    guide(100, 250, 760, Math.min(a1, out(prog(t, 3.45, 3.9))));
+  }
+  // 2 · draw
+  if (t >= 4.3 && t < 12.6) caption('2', 'Copy it onto anything with a pen', Math.min(prog(t, 4.3, 4.6), 1 - prog(t, 8.7, 9.0)));
+  if (t >= 4.3 && t < END - 2.2) {
+    const colors = t > 14.6 ? Array.from(cw, (_, i) => i === 2 ? BAD : GOOD) : t > 10.9 && t < 12.6 ? Array.from(cw, () => GOOD) : null;
+    guide(200, 74, 560, prog(t, 4.3, 4.7) * (1 - prog(t, END - 2.6, END - 2.2)), colors);
+    const tip = strokes(geo, ox, oy, S, drawProgress(t));
+    if (t > DRAW0 - 0.3 && t < DRAW1 + 0.6 && tip) pen(tip[0], tip[1], Math.min(prog(t, DRAW0 - 0.3, DRAW0), 1 - prog(t, DRAW1 + 0.1, DRAW1 + 0.5)));
+  }
+  // 3 · scan, then 4 · a mistake
+  if (t >= 8.7 && t < END - 2.2) {
+    const mistake = t >= 12.7, base = mistake ? 12.9 : 9.4;
+    if (!mistake) caption('3', 'Point any phone at it', prog(t, 8.9, 9.2));
+    else caption('4', 'A wrong stroke? It still reads, and shows what to fix', Math.min(prog(t, 12.7, 13.0), 1 - prog(t, END - 2.6, END - 2.2)));
+    const up = out(prog(t, 8.7, 9.4)), leave = ease(prog(t, END - 2.6, END - 2.2)), cy = 330 + (1 - up) * 420 + leave * 420;
+    const cam = mistake ? camBad : camGood;
+    const colors = Array.from(cw, (_, i) => mistake && cam.r.fixed.includes(i) ? BAD : GOOD);
+    phone(W / 2, cy, cam, {
+      fade: mistake && t < 13.2 ? { cv: camGood.cv, a: 1 - prog(t, 12.7, 13.1) } : null,
+      sweep: prog(t, base, base + 0.7), line: prog(t, base + 0.35, base + 0.6), marks: prog(t, base + 0.5, base + 1.2), groups: prog(t, base + 1.2, base + 1.8), colors,
+      card: prog(t, base + 1.95, base + 2.4), cardColor: mistake ? '#bc4c00' : GOOD, cardTitle: P.describe(cam.r.data).text,
+      cardNote: mistake ? 'Group 3 is wrong (red). The check strokes repaired it.' : 'Read offline in the browser, in ' + cam.r.ms + ' ms',
+    });
+  }
+  // 5 · end
+  const a5 = prog(t, END - 2.1, END - 1.6) * (1 - prog(t, END - 0.35, END));
+  if (a5 > 0) {
+    g.save(); g.globalAlpha = a5; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillStyle = TEXT; g.font = SANS(800, 60); g.fillText('Pen code', W / 2, 228);
+    g.fillStyle = '#4a4f57'; g.font = SANS(500, 26); g.fillText('No printer. No app to install. No internet.', W / 2, 276);
+    g.fillStyle = ACC; g.font = SANS(650, 22); g.fillText('Open source · a spec, a library and an app', W / 2, 330);
+    g.restore();
+  }
+}
+
+// ---------- play or record ----------
+const params = new URLSearchParams(location.search);
+if (params.has('record')) {
+  (async () => {
+    await document.fonts.ready; const n = Math.round(END * FPS);
+    for (let i = 0; i < n; i++) {
+      frame(i / FPS); const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+      await fetch('/frame?i=' + i, { method: 'POST', body: blob }); document.title = 'recording ' + (i + 1) + '/' + n;
+    }
+    await fetch('/done', { method: 'POST', body: String(n) }); document.title = 'recorded ' + n + ' frames';
+  })();
+} else if (params.has('t')) frame(+params.get('t'));
+else { const t0 = performance.now(); const tick = () => { frame(((performance.now() - t0) / 1000) % END); requestAnimationFrame(tick); }; tick(); }
+window.__frame = frame;
+</script>
+</body>
+</html>

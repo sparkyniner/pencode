@@ -1,0 +1,10 @@
+{
+  "name": "Pen code",
+  "short_name": "Pen code",
+  "description": "Codes you draw with a pen and a phone camera reads.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f3ec",
+  "theme_color": "#f6f3ec",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

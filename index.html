@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pen code</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#f6f3ec">
+<style>
+  :root { color-scheme: light dark; --bg: #f6f3ec; --card: #fffdf8; --line: #e2dccf; --text: #1c1f23; --dim: #6b6f76; --accent: #2457c5; --accent-ink: #fff;
+          --good: #1a7f37; --bad: #cf222e; --maybe: #bc4c00; --field: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #101317; --card: #181c22; --line: #2a313a; --text: #e8eaed; --dim: #9aa1ab; --accent: #6e9cff; --accent-ink: #0b1220;
+          --good: #3fb950; --bad: #ff7b72; --maybe: #f0883e; --field: #0f1216; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 -apple-system, system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 14px 16px 6px; }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+  header p { margin: 2px 0 0; color: var(--dim); font-size: 14px; }
+  main { max-width: 760px; margin: 0 auto; padding: 8px 12px calc(84px + env(safe-area-inset-bottom)); display: grid; gap: 12px; }
+  .tab { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+  main { grid-template-columns: minmax(0, 1fr); }
+  .tab[hidden] { display: none; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  h2 { margin: 0 0 8px; font-size: 16px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .dim { color: var(--dim); } .small { font-size: 14px; }
+  input, select { font: inherit; background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px 11px; min-height: 44px; }
+  input[type=text] { flex: 1 1 140px; min-width: 0; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 10px 16px; min-height: 44px; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+  button.sec { background: transparent; color: var(--accent); border: 1px solid var(--line); font-weight: 500; }
+  button:disabled { opacity: 0.5; }
+  .mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  canvas.guide { width: 100%; display: block; border-radius: 10px; border: 1px solid var(--line); }
+  #err { color: var(--bad); min-height: 1.3em; }
+  ol { margin: 6px 0 0; padding-left: 22px; } li { margin: 4px 0; }
+  details summary { cursor: pointer; color: var(--accent); }
+  .banner { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: color-mix(in srgb, var(--accent) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: 12px; padding: 10px 12px; }
+  .banner b { font-family: ui-monospace, Menlo, monospace; }
+  #view { width: 100%; display: none; border-radius: 12px; background: #000; margin-top: 10px; }
+  #status { margin-top: 10px; min-height: 2.9em; }
+  .result { display: flex; gap: 12px; align-items: center; justify-content: space-between; border: 2px solid var(--good); border-radius: 12px; padding: 10px 14px; margin-top: 10px; }
+  .result .code { font: 700 30px/1.1 ui-monospace, Menlo, monospace; letter-spacing: 0.06em; word-break: break-all; }
+  .item { display: flex; gap: 10px; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding: 9px 0; }
+  .item:first-child { border-top: 0; }
+  .item code { font: 600 17px ui-monospace, Menlo, monospace; }
+  .timer { font: 700 34px/1 ui-monospace, Menlo, monospace; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+  .stat { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .stat b { display: block; font-size: 22px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 4px; border-top: 1px solid var(--line); white-space: nowrap; }
+  .tablewrap { overflow-x: auto; }
+  .ok { color: var(--good); } .no { color: var(--bad); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+  nav a { flex: 1; text-align: center; padding: 9px 0 10px; color: var(--dim); text-decoration: none; font-size: 13px; }
+  nav a b { display: block; font-size: 20px; line-height: 1.2; font-weight: 400; }
+  nav a.on { color: var(--accent); font-weight: 600; }
+  #big { position: fixed; inset: 0; background: #fffdf8; z-index: 20; display: flex; flex-direction: column; justify-content: center; padding: 8px; }
+  #big[hidden] { display: none; }
+  #big p { color: #6b6f76; text-align: center; font-size: 14px; margin: 10px 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pen code</h1>
+  <p>A code you draw with a pen and a phone camera reads.</p>
+</header>
+
+<main>
+  <!-- ================= Make ================= -->
+  <div class="tab" id="tab-make">
+    <section>
+      <h2>What should the code say?</h2>
+      <div class="row">
+        <input type="text" id="text" class="mono" maxlength="5" value="HELLO" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Text for the code">
+        <select id="size" aria-label="Code size"><option value="5">Short · 5 characters</option><option value="8">Long · 8 characters</option></select>
+      </div>
+      <div class="row" style="margin-top:8px"><button id="rand" class="sec">Random ID instead</button></div>
+      <div id="err" class="small"></div>
+    </section>
+    <section>
+      <h2>Copy this with a pen</h2>
+      <canvas id="guide" class="guide"></canvas>
+      <div id="desc" class="dim small" style="margin-top:6px"></div>
+      <div class="row" style="margin-top:12px"><button id="check">Check my drawing</button><button id="large" class="sec">Show large</button></div>
+    </section>
+    <section>
+      <details id="how" open>
+        <summary>How to draw it</summary>
+        <canvas id="legend" class="guide" style="margin-top:10px"></canvas>
+        <ol class="small">
+          <li>Draw one straight line, a little longer than the code.</li>
+          <li>Copy the strokes along it from left to right: two long strokes across the line at the start, then the groups of four, then one across at the end.</li>
+          <li>Keep the four strokes of a group close together and leave a gap about twice as wide before the next group.</li>
+          <li>Long strokes reach about as far from the line as that gap is wide. Short ticks are about a third of that.</li>
+          <li>Leave at least four pen widths between strokes. With a thick marker, draw the whole code bigger.</li>
+          <li>Press <b>Check my drawing</b> and point the camera at it. Groups turn green when they read right and red where a stroke differs.</li>
+        </ol>
+        <p class="dim small" style="margin:8px 0 0">Show large fills the screen with the code: turn the brightness up, lay thin paper on the screen and trace it.</p>
+      </details>
+    </section>
+  </div>
+
+  <!-- ================= Scan ================= -->
+  <div class="tab" id="tab-scan" hidden>
+    <div id="banner" class="banner" hidden><span id="bannertext"></span><button id="stop" class="sec">Stop</button></div>
+    <canvas id="sguide" class="guide" hidden></canvas>
+    <section>
+      <div class="row"><button id="cam">Start camera</button><span class="dim small">Reading happens on this phone. Nothing is sent.</span></div>
+      <video id="video" playsinline muted hidden></video>
+      <canvas id="view"></canvas>
+      <div id="status" class="dim small">Hold the drawing flat and let its line fill most of the picture. It can be upside down.</div>
+      <div id="result"></div>
+      <details style="margin-top:10px"><summary class="small">No pen at hand?</summary>
+        <div class="row" style="margin-top:8px"><button id="demo" class="sec">Read a drawing made here</button><span class="dim small">draws the code from Make the way a shaky hand would, then reads it</span></div>
+      </details>
+    </section>
+    <section>
+      <h2>Read before</h2>
+      <div id="history" class="dim">—</div>
+    </section>
+  </div>
+
+  <!-- ================= Test ================= -->
+  <div class="tab" id="tab-test" hidden>
+    <section>
+      <h2>Test with someone</h2>
+      <p class="dim small" style="margin:0 0 10px">Measures how well pen codes work. Give someone a code they have not seen, time how long they take to draw it, and see whether this phone reads it. Results stay on this phone until you export them.</p>
+      <div class="row">
+        <input type="text" id="tester" placeholder="Who is drawing (optional)" maxlength="30" aria-label="Who is drawing">
+      </div>
+      <div class="row" style="margin-top:8px">
+        <select id="pen" aria-label="Pen"><option>Ballpoint</option><option>Felt-tip</option><option>Marker</option><option>Pencil</option><option>Chalk</option><option>Other</option></select>
+        <select id="surface" aria-label="Surface"><option>Plain paper</option><option>Ruled paper</option><option>Cardboard</option><option>Wood</option><option>Wall</option><option>Other</option></select>
+        <select id="tsize" aria-label="Code size"><option value="5">Short code</option><option value="8">Long code</option></select>
+      </div>
+      <div class="row" style="margin-top:10px"><button id="tstart">Start a test</button></div>
+    </section>
+    <section id="trun" hidden>
+      <h2>Draw this code</h2>
+      <canvas id="tguide" class="guide"></canvas>
+      <div class="row" style="margin-top:12px; justify-content:space-between"><span class="timer" id="timer">0:00</span>
+        <span class="row"><button id="tdone">Done drawing: read it</button><button id="tcancel" class="sec">Cancel</button></span></div>
+    </section>
+    <section>
+      <h2>Results</h2>
+      <div id="tlast" class="small" style="margin-bottom:8px"></div>
+      <div id="tsummary" class="dim small">No tests yet.</div>
+      <div class="tablewrap" style="margin-top:10px"><table id="ttable"></table></div>
+      <div class="row" style="margin-top:10px"><button id="texport" class="sec">Export CSV</button><button id="tclear" class="sec">Clear results</button></div>
+    </section>
+  </div>
+</main>
+
+<div id="big" hidden><canvas id="bigc" class="guide"></canvas><p>Tap anywhere to close. Turn the phone sideways for a bigger code.</p></div>
+
+<nav>
+  <a href="#make" data-tab="make"><b>✎</b>Make</a>
+  <a href="#scan" data-tab="scan"><b>◉</b>Scan</a>
+  <a href="#test" data-tab="test"><b>⏱</b>Test</a>
+</nav>
+
+<script src="rs.js"></script>
+<script src="pencode.js"></script>
+<script src="app.js"></script>
+<script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>

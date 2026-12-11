@@ -1,0 +1,15 @@
+{
+  "name": "pencode",
+  "version": "0.1.0",
+  "description": "A code you draw with a pen and a phone camera reads: 5 or 8 characters, with error correction, read offline in the browser.",
+  "main": "dist/pencode.js",
+  "files": ["dist/pencode.js", "pencode.js", "rs.js", "SPEC.md"],
+  "scripts": {
+    "build": "node tools/build.js",
+    "test": "node tests/test-pencode.js . 24",
+    "start": "node tools/serve.js 8091 8454",
+    "images": "node tools/make-images.js"
+  },
+  "keywords": ["barcode", "hand-drawn", "handwritten", "pen", "camera", "reed-solomon", "offline", "visual-code"],
+  "license": "MIT"
+}

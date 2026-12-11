@@ -1,0 +1,6 @@
+# local HTTPS certificate (private key): made by tools/make-cert.sh, never commit it
+cert/
+node_modules/
+.DS_Store
+*.pgm
+frames/
