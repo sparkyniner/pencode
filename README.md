@@ -5,7 +5,7 @@
 **A code you draw with a pen, and a phone camera reads.** It holds five or eight characters, or a random ID, with
 error correction. You need no printer and no app to install, and no internet: the reader runs in the phone's browser.
 
-**[Try the app](https://USERNAME.github.io/pencode/)** · [How it works](#how-it-works) · [Specification](SPEC.md) · [Library](#use-the-library) · [Demo video (MP4)](docs/demo.mp4)
+**[Try the app](https://sparkyniner.github.io/pencode/)** · [How it works](#how-it-works) · [Specification](SPEC.md) · [Library](#use-the-library) · [Demo video (MP4)](docs/demo.mp4)
 
 ## Why
 
