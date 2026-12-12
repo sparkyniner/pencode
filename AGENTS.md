@@ -30,7 +30,7 @@ pictures and on one real phone; it has not yet been tested with many people.
   - Test: timed trials with people, exported as CSV.
 - `sw.js`: offline cache. Bump `V` whenever any served file changes.
 - `manifest.json`, `icon.svg`: install to the home screen.
-- `tests/test-pencode.js`: the reader on synthetic hand-drawn pictures in 24 scenes. `tests/render.js` makes the
+- `tests/test-pencode.js`: the reader on synthetic hand-drawn pictures in 26 scenes. `tests/render.js` makes the
   pictures. The test fails on any wrong read, or when a scene drops below its minimum read rate.
 - `tools/`:
   - `serve.js`: dev server, HTTP plus HTTPS for phones.
@@ -41,12 +41,20 @@ pictures and on one real phone; it has not yet been tested with many people.
 
 ## How the reader works
 1. Grey image → ink mask (local contrast; areas thick in both directions dropped).
-2. Hough transform → candidate stems.
+2. Candidate stems: long thin pieces of ink first (shapeLines), then Hough lines.
 3. Follow the stem with a rolling straight fit → a straightened strip with the stem removed.
-4. Blobs attached above and below → marks. Pairs must be mutual nearest; wide low bulges count as dots.
-5. Two-cluster split of lengths → mark kinds.
-6. Grouping: by count when there are exactly 35 or 51 marks, otherwise by gaps. Both reading directions are tried.
-7. Reed-Solomon with the guard rule.
+4. Blobs attached above and below → roots. Roots close together along the line form one mark (at most one real
+   piece per side; specks never decide where a mark is); a tiny bump beside a stroke is merged into it; wide low
+   bulges count as dots.
+5. Kinds from the split between short and long lengths, clamped to 0.42–0.7 of a typical long stroke. Each mark gets
+   a margin (how clearly it is short or long); lopsided short ticks get a low margin.
+6. Grouping: by count when there are exactly 35 or 51 marks, otherwise by gaps. Start and end may be any long mark
+   and may run into the groups. Both reading directions are tried.
+7. Reed-Solomon with the guard rule. If that fails, the least sure groups are set aside one at a time, and any
+   reading that guesses (set-aside groups, or groups assumed missing at the end) must leave TWO check bytes unspent.
+8. Nothing read: the long thin pieces and the three best lines get a second look with small gaps along each stroke
+   bridged (a lifted pen, a stroke half that misses the line). Not on the first look: it joins fat-pen strokes.
+9. Best failure is reported with `partial` groups, which the app uses for "6 of 12 groups drawn, keep going".
 
 ## Commands
 - `npm test`: about 3 minutes. `SCENES=hand,dots node tests/test-pencode.js . 24` runs some scenes only.
@@ -61,4 +69,7 @@ pictures and on one real phone; it has not yet been tested with many people.
 - Everything happens on the device: no network calls, no analytics.
 - Do not change the code format without updating SPEC.md and bumping its draft number.
 - Known weak spots: strokes thicker than about 0.3 of the step (the app tells people to draw bigger); dots drawn in
-  place of short ticks (21/24 in tests); reading speed on phones not yet measured.
+  place of short ticks; reading speed on phones not yet measured.
+- People copy only the first row of a wrapped guide. The app now says "one line, N rows" above the guide and
+  draws "keep going on the same line" arrows; keep that.
+- The first real photo (red pen on an envelope, shirt pattern around it) is what the `sloppy` scenes imitate.

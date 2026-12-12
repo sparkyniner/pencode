@@ -52,8 +52,14 @@
       g.fillStyle = '#4a4e55'; g.fillText(name, x, h - 6);
     });
   }
+  // a guide too long for the screen wraps onto rows; on paper it is still one line, which is easy to miss
+  function wrapNote() {
+    const rows = made ? S.guideLayout(made.cw.length, Math.floor($('guide').clientWidth || 0)).rows : 1;
+    $('wrapnote').hidden = rows < 2;
+    if (rows > 1) $('wrapnote').innerHTML = '<span><b>One line, ' + rows + ' rows.</b> The guide is split to fit your screen. On paper, draw every row on the same line, one after another, and finish with the end stroke.</span>';
+  }
   function redraw() {
-    if (tab === 'make') { drawGuide($('guide'), made); drawLegend(); }
+    if (tab === 'make') { drawGuide($('guide'), made); drawLegend(); wrapNote(); }
     if (tab === 'scan' && target) drawGuide($('sguide'), target, status);
     if (tab === 'test' && trial) drawGuide($('tguide'), trial.code);
     if (!$('big').hidden) drawGuide($('bigc'), made, null, window.innerWidth - 16);
@@ -128,6 +134,7 @@
   function hint(r) {
     if (r.stage === 'ink' || r.stage === 'line') return 'Looking for a code… hold the drawing flat and let its line fill most of the picture.';
     if (r.room && r.room < 2.7) return 'Found a line, but the strokes are very close together for how thick they are. Draw the code bigger, or use a thinner pen.';
+    if (r.partial && r.partial.groups.length < 8) return 'Found ' + r.partial.groups.length + ' groups of strokes, but a code has 8 or 12. Is part of it out of view? If the guide had more than one row, every row goes on the same line.';
     if (r.stage === 'marks') return 'Found a line: ' + esc(r.reason) + '.';
     return 'Found a line of strokes, but it does not add up yet. Hold steady; if it stays like this, a group may be drawn wrong.';
   }
@@ -148,6 +155,12 @@
         const bad = nums(st, 'bad'), maybe = nums(st, 'maybe');
         msg = cap((bad.length ? listOf(bad) + ' differ' + (bad.length === 1 ? 's' : '') + ' from the guide (red): compare stroke by stroke. ' : '') +
               (maybe.length ? listOf(maybe) + ' could not be read (orange): check there are 4 strokes and a clear gap on each side.' : '')) || 'Hold steady…';
+      } else if (r.partial && r.partial.groups.length < target.cw.length) {
+        const gs = r.partial.groups, n = gs.length, G = target.cw.length;
+        status = target.cw.map((b, i) => i < n ? (gs[i] < 0 ? 'maybe' : gs[i] === b ? 'good' : 'bad') : null); drawGuide($('sguide'), target, status);
+        const bad = nums(status, 'bad');
+        msg = '<b>Not finished: ' + n + ' of the ' + G + ' groups are drawn.</b> ' + (bad.length ? cap(listOf(bad)) + ' differ' + (bad.length === 1 ? 's' : '') + ' from the guide (red). ' : 'So far they match the guide. ') +
+              'Keep going on the same line with group ' + (n + 1) + ', then the end stroke. If the guide had more than one row, every row belongs on this one line.';
       } else msg = hint(r);
       say('status', msg); return;
     }

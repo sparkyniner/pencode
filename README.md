@@ -11,7 +11,8 @@ error correction. You need no printer and no app to install, and no internet: th
 
 QR codes need a printer or a screen. Handwriting needs a person to read it. A pen code needs only a pen, a marker,
 a pencil or chalk, and it works on paper, cardboard, wood or a wall. A phone reads it reliably. If a drawing has a
-mistake, the check strokes either repair it or the reader refuses it. It is never read as some other code.
+mistake, the check strokes either repair it or the reader refuses it rather than guess. A wrong read is rare
+(see [Status and limits](#status-and-limits)), and none has happened in the tests.
 
 It is useful:
 
@@ -107,20 +108,22 @@ The test draws codes the way a hand would: shaky lines, slanted strokes of uneve
 into camera-like pictures with tilt, uneven light, blur, noise, ruled paper, table edges and shadows, then reads them
 back. It fails if any picture is read as the wrong data.
 
-Results, out of 24 pictures per scene:
+Results, out of 48 pictures per scene (`node tests/test-pencode.js . 48`):
 
 | Scene | Read correctly |
 |---|---|
-| Neat; hand-drawn; careless hand; long size; small in frame; any angle | 24 (any angle, long size: 22) |
-| Ruled or squared paper; table edges; sharp shadow; pencil; chalk on a dark surface | 24 |
-| Camera tilted | 23 |
-| One stroke of the wrong kind; one left out; one stray extra | 24, 24, 23 |
-| Marker (1.5× pen width) | 24 |
-| Fat marker, strokes nearly touching | 17. The app asks the person to draw bigger. |
-| Dots instead of short ticks | 21 |
-| Two groups wrong; random strokes; no code at all | refused 24 of 24, as they should be |
+| Neat; hand-drawn; careless hand; long size; small in frame; any angle | 48 (any angle, long size: 45) |
+| Quick, rough drawing: no extra gap at start and end, uneven ticks, strokes in pieces (both sizes) | 48 |
+| Ruled or squared paper; table edges; sharp shadow; pencil; camera tilted | 48 |
+| Chalk on a dark surface | 47 |
+| One stroke of the wrong kind; one left out; one stray extra | 48, 48, 48 |
+| Marker (1.5× pen width) | 48 |
+| Fat marker, strokes nearly touching | 44. The app asks the person to draw bigger. |
+| Dots instead of short ticks | 40 |
+| Two groups wrong; random strokes; no code at all | refused 48 of 48, as they should be |
 
-No picture has been read as the wrong data. Reading takes about 30–120 ms per frame in a laptop browser.
+No picture has been read as the wrong data. Reading takes about 35–180 ms per frame in a laptop browser, longest
+when no code is in view.
 
 ## Status and limits
 

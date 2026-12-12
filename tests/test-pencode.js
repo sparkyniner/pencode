@@ -46,6 +46,8 @@ const scenes = {
   pencil:    { say: 'pencil (faint: 35–45% darker than paper)', o: r => ({ ...base(r), ink: pick(r, 0.35, 0.45) }) },
   chalk:     { say: 'light marks on a dark surface', read: { chalk: true }, o: r => ({ ...base(r), chalk: true }) },
   dots:      { say: 'fat dots in place of short ticks', geo: { dots: true }, o: base },
+  sloppy:    { say: 'quick, rough drawing: no extra gap at start and end, uneven ticks, strokes in pieces', geo: { sloppy: true }, o: base },
+  sloppy12:  { say: 'quick, rough drawing, long size (12 groups)', size: 8, geo: { sloppy: true }, o: base },
   wrong1:    { say: 'one mark drawn as the wrong kind', mut: r => kindSwap(r), o: base, expect: 'fixed' },
   missing:   { say: 'one mark left out', mut: r => marks => { const d = marks.filter(m => m.group >= 0); marks.splice(marks.indexOf(d[Math.floor(r() * d.length)]), 1); }, o: base, expect: 'erased' },
   extra:     { say: 'one stray extra mark inside a group', mut: r => marks => { const d = marks.filter(m => m.group >= 0 && m.slot < 3), m = d[Math.floor(r() * d.length)]; marks.splice(marks.indexOf(m) + 1, 0, { x: m.x + 6, kind: Math.floor(r() * 4), group: m.group }); }, o: base, expect: 'erased' },
@@ -76,7 +78,7 @@ for (const name of want) {
 }
 assert.strictEqual(wrongAll, 0, 'a picture was read as the wrong data');
 if (!process.env.SCENES) {
-  const need = { neat: 1, hand: 0.9, hand12: 0.85, tilt: 0.8, ruled: 0.8, table: 0.8, wrong1: 0.8, missing: 0.8, marker: 0.9, dots: 0.8 };
+  const need = { neat: 1, hand: 0.9, hand12: 0.85, tilt: 0.8, ruled: 0.8, table: 0.8, wrong1: 0.8, missing: 0.8, marker: 0.9, dots: 0.8, sloppy: 0.85, sloppy12: 0.85 };
   for (const row of table) { if (row.refuse) assert.strictEqual(row.right, 0, row.name); else if (need[row.name]) assert(row.right >= need[row.name] * TRIALS, row.name + ' reads too rarely: ' + row.right + '/' + TRIALS); }
   console.log('pen code tests passed');
 }
